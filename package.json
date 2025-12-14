@@ -1,0 +1,27 @@
+{
+  "name": "emoji-game",
+  "version": "1.0.0",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "mongodb": "^7.0.0",
+    "socket.io": "^4.8.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ThitikornC/Huaroa.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/ThitikornC/Huaroa/issues"
+  },
+  "homepage": "https://github.com/ThitikornC/Huaroa#readme",
+  "description": ""
+}

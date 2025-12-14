@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Teachermath Setup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/teacherpicture.css">
+<script src="/js/prevent-image-download.js"></script>
+</head>
+<body>
+
+<div class="info-section">
+    <h1>สมาร์ทเช็ค</h1>
+  <h3>กรอกข้อมูลกิจกรรม</h3>
+  <div class="info-inputs">
+    <input id="weekInput" placeholder="สัปดาห์ที่">
+    <input id="topicInput" placeholder="สาระการเรียนรู้">
+    <input id="unitInput" placeholder="หน่วยการเรียนรู้">
+    <input id="teacherInput" placeholder="ครูผู้รับผิดชอบ">
+    <input id="userNameInput" placeholder="ชื่อผู้ทดสอบ">
+
+
+  </div>
+</div>
+
+<div class="main-container">
+  <!-- ลบ section โจทย์เลขและคำตอบคณิตศาสตร์ออก เหลือเฉพาะกรอบอัพโหลดรูปภาพ -->
+  <h3 style="margin-top:40px;">เพิ่มรูปภาพ</h3>
+  <input id="mainTopicInput" placeholder="หัวข้อกิจกรรม/หมวดหมู่" style="max-width:500px; font-size:18px; padding:12px; border-radius:15px; margin-bottom:20px; background:#fff; border:2px solid #ccc; box-shadow:none; color:#333;"><br>
+  <div style="display:flex; gap:5px; justify-content:center; margin-top:20px;">
+  <div style="flex:1 1 calc(50% - 12px); max-width:calc(50% - 12px); background:rgba(76, 175, 80, 0.1); padding:12px; border-radius:10px; border:2px solid #4CAF50; text-align:center;">
+      <label style="color:#4CAF50; font-weight:bold;">รูปที่ถูกต้อง ✅</label><br>
+      <div class="file-input-wrapper" style="margin-top:10px; display:inline-block;">
+        <label class="file-input-label file-input-label-correct">เลือกภาพ
+          <input type="file" id="correctImageInput" accept="image/*" onchange="handleImageUpload(event, 'correct')">
+        </label>
+      </div>
+      <div id="correctImagesList" style="margin-top:10px;"></div>
+    </div>
+  <div style="flex:1 1 calc(50% - 12px); max-width:calc(50% - 12px); background:rgba(244, 67, 54, 0.1); padding:12px; border-radius:10px; border:2px solid #f44336; text-align:center;">
+      <label style="color:#f44336; font-weight:bold;">รูปที่ผิด ❌</label><br>
+      <div class="file-input-wrapper" style="margin-top:10px; display:inline-block;">
+        <label class="file-input-label file-input-label-wrong">เลือกภาพ
+          <input type="file" id="wrongImageInput" accept="image/*" onchange="handleImageUpload(event, 'wrong')">
+        </label>
+      </div>
+      <div id="wrongImagesList" style="margin-top:10px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Control Buttons -->
+<div style="display: flex; justify-content: center; gap: 15px; margin: 20px auto; max-width: 900px; flex-wrap: wrap;">
+  <button class="neon-btn" onclick="saveConfig()" style="font-size: clamp(0.9rem, 1.8vw, 1.2rem); padding: 12px 25px;">เริ่มกิจกรรม</button>
+  <button class="neon-btn" onclick="saveActivity()" style="font-size: clamp(0.9rem, 1.8vw, 1.2rem); padding: 12px 25px;">บันทึกกิจกรรม</button>
+  <button class="neon-btn" onclick="loadActivity()" style="font-size: clamp(0.9rem, 1.8vw, 1.2rem); padding: 12px 25px;">เลือกกิจกรรม</button>
+</div>
+
+<!-- Activity Selection Modal -->
+<div id="activityModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 9999; align-items: center; justify-content: center;">
+  <div style="background: linear-gradient(135deg, #f8f6f0 0%, #ebd09e 100%); padding: 30px; border-radius: 20px; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; border: 5px solid #74640a;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+      <h2 style="margin: 0; color: #251f03;">เลือกกิจกรรมที่บันทึกไว้</h2>
+      <button onclick="closeActivityModal()" style="background: #e74c3c; color: white; border: none; border-radius: 50%; width: 40px; height: 40px; cursor: pointer; font-size: 20px;">✖</button>
+    </div>
+    <div id="activityList"></div>
+  </div>
+</div>
+
+<script>
+let correctImages = [];
+let wrongImages = [];
+
+
+
+// ฟังก์ชันจัดการรูปภาพที่อัปโหลด
+function handleImageUpload(event, type) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      // Auto crop to square
+      const croppedImageData = autoCropToSquare(img);
+      
+      // เพิ่มรูปเข้าอาร์เรย์
+      if (type === 'correct') {
+        correctImages.push(croppedImageData);
+        event.target.value = ''; // Clear input
+        renderImages('correct');
+      } else {
+        wrongImages.push(croppedImageData);
+        event.target.value = ''; // Clear input
+        renderImages('wrong');
+      }
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ฟังก์ชันปรับขนาดและตัดพื้นหลังอัตโนมัติ
+function autoCropToSquare(img) {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+
+  // กำหนดขนาดสูงสุด
+  const maxSize = 300;
+  let width = img.width;
+  let height = img.height;
+
+  // ตรวจสอบว่ากำลังใช้งานบนมือถือหรือไม่
+  const isMobile = window.innerWidth <= 768;
+
+  // ปรับขนาดถ้ารูปใหญ่เกินไป โดยรักษาสัดส่วน (ยกเว้นในมือถือ)
+  if (!isMobile && (width > maxSize || height > maxSize)) {
+    if (width > height) {
+      height = (height / width) * maxSize;
+      width = maxSize;
+    } else {
+      width = (width / height) * maxSize;
+      height = maxSize;
+    }
+  }
+
+  canvas.width = width;
+  canvas.height = height;
+
+  // วาดรูปลงบน canvas
+  ctx.drawImage(img, 0, 0, width, height);
+
+  // ตัดพื้นหลัง
+  const imageData = ctx.getImageData(0, 0, width, height);
+  const data = imageData.data;
+
+  // หาสีพื้นหลัง (ใช้สีมุม 4 มุม)
+  const corners = [
+    [0, 0], // มุมซ้ายบน
+    [width - 1, 0], // มุมขวาบน
+    [0, height - 1], // มุมซ้ายล่าง
+    [width - 1, height - 1] // มุมขวาล่าง
+  ];
+
+  let bgColor = null;
+  for (let corner of corners) {
+    const x = corner[0];
+    const y = corner[1];
+    const index = (y * width + x) * 4;
+    const r = data[index];
+    const g = data[index + 1];
+    const b = data[index + 2];
+
+    if (r > 200 && g > 200 && b > 200) { // สีขาวหรือใกล้เคียง
+      bgColor = { r, g, b };
+      break;
+    }
+  }
+
+  // ตัดพื้นหลังออก (ถ้าเจอสีพื้นหลัง)
+  if (bgColor) {
+    const threshold = 40; // ค่าความต่างของสี
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+
+      // ถ้าสีใกล้เคียงกับพื้นหลัง ให้โปร่งใส
+      if (
+        Math.abs(r - bgColor.r) < threshold &&
+        Math.abs(g - bgColor.g) < threshold &&
+        Math.abs(b - bgColor.b) < threshold
+      ) {
+        data[i + 3] = 0; // ทำให้โปร่งใส
+      }
+    }
+
+    ctx.putImageData(imageData, 0, 0);
+  }
+
+  // แปลงเป็น base64 (ใช้ PNG เพื่อรักษาความโปร่งใส)
+  return canvas.toDataURL('image/png', 0.9);
+}
+
+// ฟังก์ชันลบรูปภาพ
+function removeImage(type, index) {
+  if (type === 'correct') {
+    correctImages.splice(index, 1);
+    renderImages('correct');
+  } else {
+    wrongImages.splice(index, 1);
+    renderImages('wrong');
+  }
+}
+
+// ฟังก์ชันแสดงรายการรูปภาพ
+function renderImages(type) {
+  const listId = type === 'correct' ? 'correctImagesList' : 'wrongImagesList';
+  const images = type === 'correct' ? correctImages : wrongImages;
+  const list = document.getElementById(listId);
+  
+  list.innerHTML = images.map((imgData, i) => `
+    <div class="image-preview-item">
+      <img src="${imgData}" alt="Image ${i+1}">
+      <button class="remove-btn" onclick="removeImage('${type}', ${i})">×</button>
+    </div>
+  `).join('');
+}
+
+// โหลด config เก่าถ้ามี
+const savedConfig = JSON.parse(localStorage.getItem('emojiGameConfig')||'{}');
+if(savedConfig.topic && document.getElementById('topicInput')) document.getElementById('topicInput').value = savedConfig.topic;
+if(savedConfig.date && document.getElementById('dateInput')) document.getElementById('dateInput').value = savedConfig.date;
+if(savedConfig.correctImages) correctImages = savedConfig.correctImages;
+if(savedConfig.wrongImages) wrongImages = savedConfig.wrongImages;
+renderImages('correct');
+renderImages('wrong');
+
+// ตั้งค่าวันที่เป็นวันปัจจุบันถ้ายังไม่มี
+if(!savedConfig.date) {
+  const today = new Date().toISOString().split('T')[0];
+  const dateInput = document.getElementById('dateInput');
+  if(dateInput) dateInput.value = today;
+}
+
+// Updated saveConfig to include userName in the saved configuration
+function saveConfig() {
+  const week = document.getElementById('weekInput')?.value.trim();
+  const topic = document.getElementById('topicInput')?.value.trim();
+  const unit = document.getElementById('unitInput')?.value.trim();
+  const teacher = document.getElementById('teacherInput')?.value.trim();
+  const mainTopic = document.getElementById('mainTopicInput')?.value.trim();
+  const userName = document.getElementById('userNameInput')?.value.trim();
+
+  // Allow saving even when some fields are empty — use sensible defaults
+  const cfgWeek = week || '-';
+  const cfgTopic = topic || 'ไม่ระบุ';
+  const cfgUnit = unit || '-';
+  const cfgTeacher = teacher || 'ไม่ระบุ';
+  const cfgMainTopic = mainTopic || 'ไม่ระบุ';
+  const cfgUserName = userName || 'ไม่ระบุ';
+
+  if (correctImages.length === 0) console.warn('[SAVE CONFIG] saving with 0 correctImages');
+  if (wrongImages.length === 0) console.warn('[SAVE CONFIG] saving with 0 wrongImages');
+
+  // Save config (accept empty image lists)
+  const config = {
+    week: cfgWeek,
+    topic: cfgTopic,
+    unit: cfgUnit,
+    teacher: cfgTeacher,
+    mainTopic: cfgMainTopic,
+    userName: cfgUserName,
+    correctImages: correctImages || [],
+    wrongImages: wrongImages || []
+  };
+  localStorage.setItem('emojiGameConfig', JSON.stringify(config));
+
+  window.location.href = 'gamepicture.html';
+}
+
+// ฟังก์ชันบันทึกกิจกรรม
+function saveActivity() {
+  const week = document.getElementById('weekInput')?.value.trim();
+  const topic = document.getElementById('topicInput')?.value.trim();
+  const unit = document.getElementById('unitInput')?.value.trim();
+  const teacher = document.getElementById('teacherInput')?.value.trim();
+  const mainTopic = document.getElementById('mainTopicInput')?.value.trim();
+    const userName = document.getElementById('userNameInput').value.trim();
+
+
+  // Allow partial data — apply defaults where missing
+  const cfgWeek = week || '-';
+  const cfgTopic = topic || 'ไม่ระบุ';
+  const cfgUnit = unit || '-';
+  const cfgTeacher = teacher || 'ไม่ระบุ';
+  const cfgMainTopic = mainTopic || 'ไม่ระบุ';
+  if (correctImages.length === 0) console.warn('[SAVE ACTIVITY] saving activity with 0 correctImages');
+  if (wrongImages.length === 0) console.warn('[SAVE ACTIVITY] saving activity with 0 wrongImages');
+
+  let savedActivities = JSON.parse(localStorage.getItem('savedActivities') || '[]');
+  
+  // ตรวจสอบว่ากำลังแก้ไขกิจกรรมเดิมหรือไม่
+  if (window.editingActivityId) {
+    const activity = savedActivities.find(a => a.id === window.editingActivityId);
+    
+    if (activity) {
+      // อัพเดตข้อมูลกิจกรรมเดิม
+      activity.config = {
+        week: week,
+        topic: topic,
+        unit: unit,
+        teacher: teacher,
+        mainTopic: mainTopic,
+        correctImages: correctImages,
+        wrongImages: wrongImages
+      };
+      activity.topic = topic;
+      activity.mainTopic = mainTopic;
+      activity.savedAtDisplay = new Date().toLocaleString('th-TH');
+      
+      localStorage.setItem('savedActivities', JSON.stringify(savedActivities));
+      
+      alert(`✅ อัพเดตกิจกรรม "${activity.name}" สำเร็จ!`);
+      
+      // ล้างสถานะการแก้ไข
+      delete window.editingActivityId;
+      delete window.editingActivityName;
+      return;
+    }
+  }
+  
+  // บันทึกกิจกรรมใหม่
+  const activityName = prompt('ตั้งชื่อกิจกรรม:', `${cfgMainTopic} - สัปดาห์ ${cfgWeek}`);
+  
+  if (!activityName) return;
+  
+  const activity = {
+    id: Date.now(),
+    name: activityName,
+    type: 'picture',
+    topic: cfgTopic,
+    mainTopic: cfgMainTopic,
+    config: {
+      week: cfgWeek,
+      topic: cfgTopic,
+      unit: cfgUnit,
+      teacher: cfgTeacher,
+      mainTopic: cfgMainTopic,
+      correctImages: correctImages || [],
+      wrongImages: wrongImages || []
+    },
+    savedAt: new Date().toISOString(),
+    savedAtDisplay: new Date().toLocaleString('th-TH')
+  };
+  
+  savedActivities.push(activity);
+  localStorage.setItem('savedActivities', JSON.stringify(savedActivities));
+  
+  alert(`✅ บันทึกกิจกรรม "${activityName}" สำเร็จ!`);
+}
+
+// ฟังก์ชันโหลดกิจกรรม
+function loadActivity() {
+  const savedActivities = JSON.parse(localStorage.getItem('savedActivities') || '[]');
+  const pictureActivities = savedActivities.filter(a => a.type === 'picture');
+  
+  if (pictureActivities.length === 0) {
+    alert('ยังไม่มีกิจกรรมที่บันทึกไว้');
+    return;
+  }
+  
+  const activityList = document.getElementById('activityList');
+    activityList.innerHTML = pictureActivities.map(activity => `
+    <div style="background: white; padding: 15px; border-radius: 10px; margin-bottom: 10px; border: 3px solid #74640a; transition: transform 0.2s;" 
+         onmouseover="this.style.transform='scale(1.02)'"
+         onmouseout="this.style.transform='scale(1)'">
+      <div style="display: flex; justify-content: space-between; align-items: start;">
+        <div style="flex: 1; cursor: pointer;" onclick="playActivity(${activity.id})">
+          <h3 style="margin: 0 0 8px 0; color: #333; font-size: 18px;">🖼️ ${activity.name}</h3>
+          <p style="margin: 4px 0; color: #666; font-size: 14px;">สาระ: ${activity.topic}</p>
+          <p style="margin: 4px 0; color: #666; font-size: 14px;">หัวข้อ: ${activity.mainTopic || '-'}</p>
+          <p style="margin: 4px 0; color: #999; font-size: 12px;">บันทึก: ${activity.savedAtDisplay}</p>
+          <p style="margin: 4px 0; color: #667eea; font-size: 14px; font-weight: 600;">รูปถูก: ${activity.config.correctImages?.length || 0} / รูปผิด: ${activity.config.wrongImages?.length || 0}</p>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button onclick="event.stopPropagation(); editActivity(${activity.id})" 
+                  style="background: #3498db; color: white; border: none; border-radius: 50%; width: 35px; height: 35px; cursor: pointer; font-size: 18px;">
+            ✏️
+          </button>
+          <button onclick="event.stopPropagation(); deleteActivity(${activity.id})" 
+                  style="background: #e74c3c; color: white; border: none; border-radius: 50%; width: 35px; height: 35px; cursor: pointer; font-size: 18px;">
+            🗑️
+          </button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+  
+  document.getElementById('activityModal').style.display = 'flex';
+}
+
+// เลือกกิจกรรม
+function selectActivity(activityId) {
+  const savedActivities = JSON.parse(localStorage.getItem('savedActivities') || '[]');
+  const activity = savedActivities.find(a => a.id === activityId);
+  
+  if (!activity) {
+    alert('ไม่พบกิจกรรมนี้');
+    return;
+  }
+  
+  // โหลดข้อมูลลงในฟอร์ม
+  const config = activity.config;
+  if(document.getElementById('weekInput')) document.getElementById('weekInput').value = config.week || '';
+  if(document.getElementById('topicInput')) document.getElementById('topicInput').value = config.topic || '';
+  if(document.getElementById('unitInput')) document.getElementById('unitInput').value = config.unit || '';
+  if(document.getElementById('teacherInput')) document.getElementById('teacherInput').value = config.teacher || '';
+  if(document.getElementById('mainTopicInput')) document.getElementById('mainTopicInput').value = config.mainTopic || '';
+  
+  correctImages = config.correctImages || [];
+  wrongImages = config.wrongImages || [];
+  renderImages('correct');
+  renderImages('wrong');
+  
+  closeActivityModal();
+  
+  alert(`✅ โหลดกิจกรรม "${activity.name}" สำเร็จ!`);
+}
+
+  // เริ่มเล่นกิจกรรมทันที (navigate to the appropriate game page)
+  function playActivity(activityId) {
+    const savedActivities = JSON.parse(localStorage.getItem('savedActivities') || '[]');
+    const activity = savedActivities.find(a => a.id === activityId);
+    if (!activity) { alert('ไม่พบกิจกรรมนี้'); return; }
+
+    localStorage.setItem('emojiGameConfig', JSON.stringify(activity.config));
+    const type = activity.type || 'picture';
+    if (type === 'picture') {
+      window.location.href = 'gamepicture.html';
+    } else if (type === 'math') {
+      window.location.href = 'gamemath.html';
+    } else if (type === 'thai') {
+      window.location.href = 'gamethai.html';
+    } else {
+      window.location.href = 'gamepicture.html';
+    }
+  }
+
+// แก้ไขกิจกรรม
+function editActivity(activityId) {
+  const savedActivities = JSON.parse(localStorage.getItem('savedActivities') || '[]');
+  const activity = savedActivities.find(a => a.id === activityId);
+  
+  if (!activity) {
+    alert('ไม่พบกิจกรรมนี้');
+    return;
+  }
+  
+  // โหลดข้อมูลลงในฟอร์มเพื่อแก้ไข
+  const config = activity.config;
+  if(document.getElementById('weekInput')) document.getElementById('weekInput').value = config.week || '';
+  if(document.getElementById('topicInput')) document.getElementById('topicInput').value = config.topic || '';
+  if(document.getElementById('unitInput')) document.getElementById('unitInput').value = config.unit || '';
+  if(document.getElementById('teacherInput')) document.getElementById('teacherInput').value = config.teacher || '';
+  if(document.getElementById('mainTopicInput')) document.getElementById('mainTopicInput').value = config.mainTopic || '';
+  if(document.getElementById('userNameInput')) document.getElementById('userNameInput').value = config.userName || '';        
+  
+  correctImages = config.correctImages || [];
+  wrongImages = config.wrongImages || [];
+  renderImages('correct');
+  renderImages('wrong');
+  
+  // เก็บ ID กิจกรรมที่กำลังแก้ไข
+  window.editingActivityId = activityId;
+  window.editingActivityName = activity.name;
+  
+  closeActivityModal();
+  
+  // แจ้งเตือนว่ากำลังแก้ไข
+  alert(`📝 กำลังแก้ไขกิจกรรม "${activity.name}"\n\nแก้ไขข้อมูลได้เลย แล้วกด "💾 บันทึกกิจกรรม" เพื่อบันทึกการเปลี่ยนแปลง`);
+}
+
+// ลบกิจกรรม
+function deleteActivity(activityId) {
+  if (!confirm('ต้องการลบกิจกรรมนี้หรือไม่?')) return;
+  
+  let savedActivities = JSON.parse(localStorage.getItem('savedActivities') || '[]');
+  savedActivities = savedActivities.filter(a => a.id !== activityId);
+  localStorage.setItem('savedActivities', JSON.stringify(savedActivities));
+  
+  loadActivity();
+}
+
+// ปิด Modal
+function closeActivityModal() {
+  document.getElementById('activityModal').style.display = 'none';
+}
+
+</script>
+
+<!-- Socket client (connect + heartbeat) -->
+<script src="/socket.io/socket.io.js"></script>
+<script src="/socket-client.js"></script>
+<script>
+// เริ่ม/จบการบันทึกการใช้งานสำหรับหน้าครูตั้งค่า (teacherpicture)
+var __localUsageId_teacherpicture = null;
+window.addEventListener('load', function(){
+  try{
+    if (window.usageTracker && typeof window.usageTracker.start === 'function') {
+      __localUsageId_teacherpicture = window.usageTracker.start(location.pathname || 'teacherpicture.html', 'teacher-config');
+      console.log('usage started (teacherpicture)', __localUsageId_teacherpicture);
+    }
+  }catch(e){ console.warn('usage start failed', e); }
+});
+window.addEventListener('beforeunload', function(){
+  try{
+    if (window.usageTracker && typeof window.usageTracker.end === 'function') {
+      window.usageTracker.end(__localUsageId_teacherpicture, location.pathname, 'teacher-config');
+    }
+  }catch(e){}
+});
+</script>
+<script>
+  try { localStorage.setItem('lastVisitedPage', location.pathname + location.search + location.hash); } catch(e){}
+</script>
+</body>
+</html>
